@@ -1,6 +1,6 @@
 # Sweety – Blood Glucose Tracker
 
-Sweety is a full-stack web application for recording and reviewing personal blood glucose readings. Users can create an account, securely manage their own readings, and analyse results using daily or custom date-range reports with optional time-slot filtering.
+Sweety is a full-stack web application for recording and reviewing personal blood glucose readings. Users can create an account, securely manage their own readings, and analyse results using daily, month-to-date, previous-month and custom date-range reports with optional time-slot filtering.
 
 ## Features
 
@@ -22,7 +22,9 @@ Sweety is a full-stack web application for recording and reviewing personal bloo
 
 ### Reports and analysis
 - Daily report for a selected date.
-- Custom report using a start date and end date.
+- Month-to-date report from the first day of the selected month through the selected date.
+- Monthly report covering the complete previous calendar month.
+- Additional custom report using a start date and end date.
 - Optional time-slot filter across the four supported slots.
 - Dedicated analytics endpoint with daily average trend, time-slot comparison, recording consistency, previous-period comparison and generated descriptive insights.
 - Summary statistics: highest, lowest, average (one decimal place) and total reading count.
