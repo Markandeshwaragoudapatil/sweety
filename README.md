@@ -43,22 +43,7 @@ Here are a few screenshots of the application. The image files will be added to 
 
 ![Sweety advanced analytics](screenshots/advanced-analytics.png)
 
-To add or replace these screenshots:
 
-1. Open the project folder in VS Code.
-2. Save your screenshots inside the root-level `screenshots` folder using these exact names:
-   - `login.png`
-   - `dashboard.png`
-   - `advanced-analytics.png`
-3. Commit and push the image files to GitHub:
-
-   ```bash
-   git add screenshots/
-   git commit -m "docs: add application screenshots"
-   git push origin main
-   ```
-
-You can use different filenames if you also update the image paths in this section. Keeping the images in the repository makes them appear directly in the GitHub README.
 
 ## Technology
 
