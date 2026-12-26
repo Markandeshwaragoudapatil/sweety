@@ -1,7 +1,14 @@
--- Allow user-defined reading slots while keeping the existing
--- one-reading-per-slot-per-day and maximum-four-readings rules.
+-- Legacy migration retained for databases that previously allowed custom slots.
+-- Existing legacy rows are not deleted. NOT VALID skips checking old rows,
+-- while enforcing the four required slots for all new inserts and updates.
 ALTER TABLE readings
     DROP CONSTRAINT IF EXISTS valid_time_slot;
 
 ALTER TABLE readings
-    ALTER COLUMN time_slot TYPE VARCHAR(50);
+    ADD CONSTRAINT valid_time_slot
+    CHECK (time_slot IN (
+        'Morning (fasting)',
+        'After breakfast',
+        'After lunch',
+        'After dinner'
+    )) NOT VALID;
