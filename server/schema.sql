@@ -21,6 +21,13 @@ CREATE TABLE IF NOT EXISTS readings (
         ON DELETE CASCADE,
     CONSTRAINT valid_glucose_value
         CHECK (value BETWEEN 40 AND 600),
+    CONSTRAINT valid_time_slot
+        CHECK (time_slot IN (
+            'Morning (fasting)',
+            'After breakfast',
+            'After lunch',
+            'After dinner'
+        )),
     CONSTRAINT unique_daily_slot
         UNIQUE (user_id, reading_date, time_slot)
 );
