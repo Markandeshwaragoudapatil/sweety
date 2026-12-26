@@ -38,7 +38,8 @@ const isValidDate = (dateString) => {
 };
 
 const validateReading = (body = {}) => {
-    const { reading_date: readingDate, time_slot: timeSlot, value } = body;
+    const safeBody = body && typeof body === "object" ? body : {};
+    const { reading_date: readingDate, time_slot: timeSlot, value } = safeBody;
 
     if (value === undefined || value === null || value === "") {
         return "Please enter a glucose value.";
@@ -132,6 +133,15 @@ const createReading = async (req, res) => {
     const { reading_date: readingDate, time_slot: timeSlot, value } = req.body;
 
     try {
+        const duplicateResult = await pool.query(
+            "SELECT id FROM readings WHERE user_id = $1 AND reading_date = $2 AND time_slot = $3",
+            [req.user.id, readingDate, timeSlot]
+        );
+
+        if (duplicateResult.rows.length > 0) {
+            return res.status(409).json({ message: duplicateMessage(timeSlot) });
+        }
+
         const countResult = await pool.query(
             "SELECT COUNT(*)::int AS count FROM readings WHERE user_id = $1 AND reading_date = $2",
             [req.user.id, readingDate]
@@ -185,6 +195,16 @@ const updateReading = async (req, res) => {
 
         if (existingResult.rows.length === 0) {
             return res.status(404).json({ message: "Reading not found." });
+        }
+
+        const duplicateResult = await pool.query(
+            `SELECT id FROM readings
+             WHERE user_id = $1 AND reading_date = $2 AND time_slot = $3 AND id <> $4`,
+            [req.user.id, readingDate, timeSlot, readingId]
+        );
+
+        if (duplicateResult.rows.length > 0) {
+            return res.status(409).json({ message: duplicateMessage(timeSlot) });
         }
 
         const countResult = await pool.query(
