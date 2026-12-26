@@ -21,8 +21,7 @@ const slots = [
     "Morning (fasting)",
     "After breakfast",
     "After lunch",
-    "After dinner",
-    "Evening (snacks)"
+    "After dinner"
 ];
 
 // 20 days x 3 readings per day = 60 sample readings.
@@ -89,7 +88,7 @@ async function seedReadings() {
             const dateString = getDateString(readingDate);
             const dayIndex = 19 - dayOffset;
 
-            // Rotate through standard and custom slots while keeping only 3 per day.
+            // Rotate through the four required slots while keeping only 3 per day.
             const firstSlotIndex = dayIndex % slots.length;
             const daySlots = [
                 slots[firstSlotIndex],
