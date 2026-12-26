@@ -294,7 +294,7 @@ function App() {
             </div>
             <div className="rounded-xl bg-blue-50 p-4">
               <p className="text-sm font-semibold text-blue-900">{reportLabels[reportType]} report</p>
-              <p className="mt-1 text-xs text-blue-700">{reportType === "daily" ? selectedDate : `${periodStartDate} to ${periodEndDate}`}</p>
+              <p className="mt-1 text-xs text-blue-700">{reportType === "daily" ? selectedDate : reportType === "month-to-date" ? selectedDate.slice(0, 7) + "-01 to " + selectedDate : reportType === "monthly" ? "Whole previous calendar month" : periodStartDate + " to " + periodEndDate}</p>
               {reportTimeSlot && <p className="mt-1 text-xs text-blue-700">Time slot: {reportTimeSlot}</p>}
             </div>
             <div className="mt-5">
@@ -308,6 +308,49 @@ function App() {
               {readings.length < summary.count && <button type="button" className="secondary-button mt-3 w-full" onClick={() => setReportLimit((current) => Math.min(current + showMoreCount, 500))}>Show {Math.min(showMoreCount, summary.count - readings.length)} more readings</button>}
             </div>
           </div>
+        </section>
+
+        <section className="space-y-5">
+          <div>
+            <p className="text-sm font-semibold text-blue-600">DATA-DRIVEN OVERVIEW</p>
+            <h3 className="mt-1 text-2xl font-bold text-slate-900">Glucose Analytics</h3>
+            <p className="mt-1 text-sm text-slate-500">Trends, time-slot comparisons and recording consistency for the selected report period.</p>
+          </div>
+          {!analytics || loading ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Preparing analytics...</div>
+          ) : (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Days recorded</p><p className="mt-1 text-2xl font-bold text-blue-700">{analytics.overview.daysRecorded}/{analytics.period.days}</p></div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Days without readings</p><p className="mt-1 text-2xl font-bold text-violet-700">{analytics.overview.daysWithoutReadings}</p></div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Average glucose</p><p className="mt-1 text-2xl font-bold text-slate-900">{analytics.overview.average ?? "--"} <span className="text-xs font-medium text-slate-400">mg/dl</span></p></div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Average change vs previous period</p><p className="mt-1 text-2xl font-bold text-slate-900">{analytics.periodComparison.averageDifference === null ? "--" : (analytics.periodComparison.averageDifference > 0 ? "+" : "") + analytics.periodComparison.averageDifference} <span className="text-xs font-medium text-slate-400">mg/dl</span></p></div>
+              </div>
+              <div className="grid gap-5 lg:grid-cols-2">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <h4 className="font-bold text-slate-900">Glucose trend</h4><p className="mb-4 text-xs text-slate-500">Daily average across the selected period</p>
+                  {analytics.dailyTrend.some((item) => item.average !== null) ? (
+                    <div className="h-64"><ResponsiveContainer width="100%" height="100%"><LineChart data={analytics.dailyTrend}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tick={{ fontSize: 10 }} tickFormatter={(value) => value.slice(5)} /><YAxis width={42} tick={{ fontSize: 11 }} /><Tooltip labelFormatter={(value) => "Date: " + value} formatter={(value) => [value + " mg/dl", "Average"]} /><Line type="monotone" dataKey="average" stroke="#2563eb" strokeWidth={2.5} dot={{ r: 3 }} /></LineChart></ResponsiveContainer></div>
+                  ) : <p className="py-16 text-center text-sm text-slate-400">No readings available for this period.</p>}
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <h4 className="font-bold text-slate-900">Time-slot comparison</h4><p className="mb-4 text-xs text-slate-500">Average glucose by required reading slot</p>
+                  {analytics.slotComparison.some((item) => item.count > 0) ? (
+                    <div className="h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={analytics.slotComparison}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="timeSlot" interval={0} angle={-12} textAnchor="end" height={58} tick={{ fontSize: 9 }} /><YAxis width={42} tick={{ fontSize: 11 }} /><Tooltip formatter={(value, name, item) => [item.payload.count ? value + " mg/dl · " + item.payload.count + " readings" : "No readings", "Average"]} /><Bar dataKey="average" fill="#0d9488" radius={[5, 5, 0, 0]} /></BarChart></ResponsiveContainer></div>
+                  ) : <p className="py-16 text-center text-sm text-slate-400">No readings available for this period.</p>}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h4 className="font-bold text-slate-900">Recording consistency</h4><p className="mb-4 text-xs text-slate-500">Number of readings recorded each day</p>
+                <div className="h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={analytics.recordingConsistency}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tick={{ fontSize: 10 }} tickFormatter={(value) => value.slice(5)} /><YAxis allowDecimals={false} width={30} tick={{ fontSize: 11 }} /><Tooltip labelFormatter={(value) => "Date: " + value} formatter={(value) => [value, "Readings"]} /><Bar dataKey="readingCount" fill="#8b5cf6" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>
+              </div>
+              <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5">
+                <h4 className="font-bold text-slate-900">Insights from this period</h4>
+                {analytics.insights.length ? <ul className="mt-3 space-y-2">{analytics.insights.map((insight, index) => <li key={index} className="flex gap-2 text-sm text-slate-700"><span className="font-bold text-blue-600">•</span><span>{insight}</span></li>)}</ul> : <p className="mt-2 text-sm text-slate-500">Add readings to generate insights.</p>}
+                <p className="mt-4 text-xs text-slate-500">These are descriptive summaries of recorded data, not medical advice or diagnostic conclusions.</p>
+              </div>
+            </>
+          )}
         </section>
         <p className="pb-4 text-center text-xs text-slate-400">Sweety stores your readings privately under your account.</p>
       </main>
