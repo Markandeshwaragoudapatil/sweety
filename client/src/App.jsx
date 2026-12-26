@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
+import { ResponsiveContainer, LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 const api = axios.create({ baseURL: API_URL });
@@ -11,6 +12,8 @@ const today = () => {
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 };
+
+const DEFAULT_SLOTS = ["Morning (fasting)", "After breakfast", "After lunch", "After dinner"];
 
 const emptyForm = () => ({
   reading_date: today(),
@@ -28,8 +31,8 @@ function App() {
 
   const [selectedDate, setSelectedDate] = useState(today());
   const [readings, setReadings] = useState([]);
-  const [availableSlots, setAvailableSlots] = useState(["Morning (fasting)", "After breakfast", "After lunch", "After dinner"]);
-  const [isCustomSlot, setIsCustomSlot] = useState(false);
+  const [availableSlots] = useState(DEFAULT_SLOTS);
+  const [analytics, setAnalytics] = useState(null);
   const [summary, setSummary] = useState({ highest: null, lowest: null, average: null, count: 0 });
   const [reportType, setReportType] = useState("daily");
   const [periodStartDate, setPeriodStartDate] = useState(() => today().slice(0, 8) + "01");
@@ -65,19 +68,34 @@ function App() {
     setLoading(true);
     setError("");
     try {
-      const reportEndpoint = reportType === "daily" ? "/reports/daily" : "/reports/custom";
-      const reportParams = reportType === "daily"
-        ? { date: selectedDate, limit: reportLimit, timeSlot: reportTimeSlot || undefined }
-        : { startDate: periodStartDate, endDate: periodEndDate, limit: reportLimit, timeSlot: reportTimeSlot || undefined };
-      const [reportResponse, allReadingsResponse] = await Promise.all([
+      let reportEndpoint = "/reports/daily";
+      let reportParams = { date: selectedDate, limit: reportLimit, timeSlot: reportTimeSlot || undefined };
+      let analyticsStart = selectedDate;
+      let analyticsEnd = selectedDate;
+      if (reportType === "month-to-date") {
+        reportEndpoint = "/reports/month-to-date";
+        analyticsStart = selectedDate.slice(0, 7) + "-01";
+      } else if (reportType === "monthly") {
+        reportEndpoint = "/reports/previous-month";
+        const selected = new Date(selectedDate + "T00:00:00");
+        const first = new Date(selected.getFullYear(), selected.getMonth() - 1, 1);
+        const last = new Date(selected.getFullYear(), selected.getMonth(), 0);
+        const format = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+        analyticsStart = format(first);
+        analyticsEnd = format(last);
+      } else if (reportType === "custom") {
+        reportEndpoint = "/reports/custom";
+        reportParams = { startDate: periodStartDate, endDate: periodEndDate, limit: reportLimit, timeSlot: reportTimeSlot || undefined };
+        analyticsStart = periodStartDate;
+        analyticsEnd = periodEndDate;
+      }
+      const [reportResponse, analyticsResponse] = await Promise.all([
         api.get(reportEndpoint, { params: reportParams, headers: authHeaders }),
-        api.get("/readings", { headers: authHeaders }),
+        api.get("/reports/analytics", { params: { startDate: analyticsStart, endDate: analyticsEnd, timeSlot: reportTimeSlot || undefined }, headers: authHeaders }),
       ]);
       setReadings(reportResponse.data.readings || []);
-      const defaultSlots = ["Morning (fasting)", "After breakfast", "After lunch", "After dinner"];
-      const savedCustomSlots = (allReadingsResponse.data.readings || []).map((reading) => reading.time_slot);
-      setAvailableSlots([...new Set([...defaultSlots, ...savedCustomSlots])]);
       setSummary(reportResponse.data.summary || { highest: null, lowest: null, average: null, count: 0 });
+      setAnalytics(analyticsResponse.data);
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Unable to load your glucose data.");
     } finally {
@@ -113,7 +131,6 @@ function App() {
   const resetReadingForm = () => {
     setForm(emptyForm());
     setEditingId(null);
-    setIsCustomSlot(false);
   };
 
   const handleReadingSubmit = async (event) => {
@@ -194,7 +211,9 @@ function App() {
   }
 
   const reportLabels = {
-    daily: "Selected date",
+    daily: "Daily",
+    "month-to-date": "Month-to-date",
+    monthly: "Monthly",
     custom: "Custom period",
   };
 
@@ -243,39 +262,11 @@ function App() {
               <div><label className="field-label">Date</label><input className="field" type="date" max={today()} required value={form.reading_date} onChange={(e) => setForm({ ...form, reading_date: e.target.value })} /></div>
               <div>
                 <label className="field-label">Time slot</label>
-                <select
-                  className="field"
-                  required={!isCustomSlot}
-                  value={isCustomSlot ? "__custom__" : form.time_slot}
-                  onChange={(e) => {
-                    if (e.target.value === "__custom__") {
-                      setIsCustomSlot(true);
-                      setForm({ ...form, time_slot: "" });
-                    } else {
-                      setIsCustomSlot(false);
-                      setForm({ ...form, time_slot: e.target.value });
-                    }
-                  }}
-                >
+                <select className="field" required value={form.time_slot} onChange={(e) => setForm({ ...form, time_slot: e.target.value })}>
                   <option value="" disabled>Select a time slot</option>
                   {availableSlots.map((slot) => <option key={slot} value={slot}>{slot}</option>)}
-                  <option value="__custom__">+ Add a custom slot</option>
                 </select>
-                {isCustomSlot && (
-                  <input
-                    className="field mt-3"
-                    value={form.time_slot}
-                    onChange={(e) => setForm({ ...form, time_slot: e.target.value })}
-                    maxLength={50}
-                    placeholder="Enter your custom time slot"
-                    required
-                    autoFocus
-                  />
-                )}
-                <p className="mt-1 text-xs text-slate-400">
-                  Select an existing slot or choose “Add a custom slot”. Saved custom slots will appear here next time.
-                </p>
-              </div>
+                            </div>
               <div><label className="field-label">Glucose value (mg/dl)</label><input className="field" type="number" min="40" max="600" step="1" required value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} placeholder="Enter value" /></div>
               <div className="flex gap-2 pt-1"><button className="primary-button flex-1">{editingId ? "Save changes" : "Add reading"}</button>{editingId && <button type="button" onClick={resetReadingForm} className="secondary-button">Cancel</button>}</div>
             </form>
