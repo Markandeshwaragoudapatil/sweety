@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
-import { ResponsiveContainer, LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 const api = axios.create({ baseURL: API_URL });
@@ -20,6 +19,50 @@ const emptyForm = () => ({
   time_slot: "",
   value: "",
 });
+
+
+function TrendChart({ data }) {
+  const points = data.filter((item) => item.average !== null);
+  if (!points.length) return <p className="py-16 text-center text-sm text-slate-400">No readings available for this period.</p>;
+  const values = points.map((item) => item.average);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = Math.max(max - min, 1);
+  const coordinates = points.map((item, index) => ({
+    ...item,
+    x: points.length === 1 ? 320 : 42 + (index * 556) / (points.length - 1),
+    y: 188 - ((item.average - min) / range) * 145
+  }));
+  return <div>
+    <svg viewBox="0 0 640 220" role="img" aria-label="Daily average glucose trend" className="h-64 w-full overflow-visible">
+      {[40, 90, 140, 190].map((y) => <line key={y} x1="38" y1={y} x2="610" y2={y} stroke="#e2e8f0" strokeDasharray="4 4" />)}
+      <polyline points={coordinates.map((point) => point.x + "," + point.y).join(" ")} fill="none" stroke="#2563eb" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+      {coordinates.map((point) => <circle key={point.date} cx={point.x} cy={point.y} r="4" fill="#2563eb"><title>{point.date}: {point.average} mg/dl</title></circle>)}
+      <text x="40" y="15" fontSize="11" fill="#64748b">{max} mg/dl</text>
+      <text x="40" y="210" fontSize="11" fill="#64748b">{min} mg/dl</text>
+    </svg>
+    <div className="flex justify-between px-2 text-[10px] text-slate-400"><span>{points[0].date}</span><span>{points[points.length - 1].date}</span></div>
+  </div>;
+}
+
+function SlotComparisonChart({ data }) {
+  const max = Math.max(1, ...data.map((item) => item.average || 0));
+  return <div className="space-y-4 py-2">{data.map((item) => <div key={item.timeSlot}>
+    <div className="mb-1 flex justify-between gap-3 text-xs"><span className="font-medium text-slate-700">{item.timeSlot}</span><span className="text-slate-500">{item.count ? item.average + " mg/dl · " + item.count + " readings" : "No readings"}</span></div>
+    <div className="h-3 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-teal-600" style={{ width: (item.average ? item.average / max * 100 : 0) + "%" }} /></div>
+  </div>)}</div>;
+}
+
+function ConsistencyChart({ data }) {
+  const max = Math.max(4, ...data.map((item) => item.readingCount));
+  return <div className="overflow-x-auto pb-2"><div className="flex h-48 min-w-max items-end gap-1 border-b border-slate-200 px-1">
+    {data.map((item) => <div key={item.date} className="flex h-full w-5 flex-col items-center justify-end gap-1">
+      <span className="text-[9px] text-slate-500">{item.readingCount || ""}</span>
+      <div title={item.date + ": " + item.readingCount + " readings"} className="w-full rounded-t bg-violet-500" style={{ height: Math.max(item.readingCount ? 5 : 0, item.readingCount / max * 145) + "px" }} />
+      <span className="text-[8px] text-slate-400">{item.date.slice(-2)}</span>
+    </div>)}
+  </div></div>;
+}
 
 function App() {
   const [token, setToken] = useState(() => localStorage.getItem("sweety_token"));
@@ -329,20 +372,16 @@ function App() {
               <div className="grid gap-5 lg:grid-cols-2">
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                   <h4 className="font-bold text-slate-900">Glucose trend</h4><p className="mb-4 text-xs text-slate-500">Daily average across the selected period</p>
-                  {analytics.dailyTrend.some((item) => item.average !== null) ? (
-                    <div className="h-64"><ResponsiveContainer width="100%" height="100%"><LineChart data={analytics.dailyTrend}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tick={{ fontSize: 10 }} tickFormatter={(value) => value.slice(5)} /><YAxis width={42} tick={{ fontSize: 11 }} /><Tooltip labelFormatter={(value) => "Date: " + value} formatter={(value) => [value + " mg/dl", "Average"]} /><Line type="monotone" dataKey="average" stroke="#2563eb" strokeWidth={2.5} dot={{ r: 3 }} /></LineChart></ResponsiveContainer></div>
-                  ) : <p className="py-16 text-center text-sm text-slate-400">No readings available for this period.</p>}
+                  <TrendChart data={analytics.dailyTrend} />
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                   <h4 className="font-bold text-slate-900">Time-slot comparison</h4><p className="mb-4 text-xs text-slate-500">Average glucose by required reading slot</p>
-                  {analytics.slotComparison.some((item) => item.count > 0) ? (
-                    <div className="h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={analytics.slotComparison}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="timeSlot" interval={0} angle={-12} textAnchor="end" height={58} tick={{ fontSize: 9 }} /><YAxis width={42} tick={{ fontSize: 11 }} /><Tooltip formatter={(value, name, item) => [item.payload.count ? value + " mg/dl · " + item.payload.count + " readings" : "No readings", "Average"]} /><Bar dataKey="average" fill="#0d9488" radius={[5, 5, 0, 0]} /></BarChart></ResponsiveContainer></div>
-                  ) : <p className="py-16 text-center text-sm text-slate-400">No readings available for this period.</p>}
+                  <SlotComparisonChart data={analytics.slotComparison} />
                 </div>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h4 className="font-bold text-slate-900">Recording consistency</h4><p className="mb-4 text-xs text-slate-500">Number of readings recorded each day</p>
-                <div className="h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={analytics.recordingConsistency}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tick={{ fontSize: 10 }} tickFormatter={(value) => value.slice(5)} /><YAxis allowDecimals={false} width={30} tick={{ fontSize: 11 }} /><Tooltip labelFormatter={(value) => "Date: " + value} formatter={(value) => [value, "Readings"]} /><Bar dataKey="readingCount" fill="#8b5cf6" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>
+                <ConsistencyChart data={analytics.recordingConsistency} />
               </div>
               <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5">
                 <h4 className="font-bold text-slate-900">Insights from this period</h4>
