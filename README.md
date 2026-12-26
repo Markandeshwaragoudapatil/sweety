@@ -353,6 +353,23 @@ Example:
 /api/reports/custom?startDate=2026-12-01&endDate=2026-12-25&timeSlot=After%20dinner&limit=10
 ```
 
+## Notes
+
+### Assumptions
+
+- Each required time slot is intended to have at most one reading per user per calendar day.
+- Glucose values are stored as whole numbers in mg/dl and validated within the assignment's specified range of 40–600.
+- The demo account and seeded readings are provided for evaluation and use synthetic data; they do not represent a real person's health information.
+- The application is an educational tracking tool, not a medical or diagnostic system.
+
+### What I would improve with more time
+
+- Add automated backend API tests and frontend component/integration tests.
+- Improve accessibility, including keyboard navigation and screen-reader labels.
+- Add more analytics filters and exportable reports.
+- Add deployment configuration, monitoring and stronger production security practices.
+- Improve the handling of time zones and date boundaries for users in different regions.
+
 ## A note about health data
 
 Sweety is a personal tracking and learning project. It is not a medical device, does not diagnose conditions and does not replace advice from a qualified healthcare professional. Do not enter sensitive real-world health information into a public demo. Keep your environment files and credentials private, and never commit them to Git.
