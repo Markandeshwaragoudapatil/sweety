@@ -14,7 +14,7 @@ Sweety is a full-stack web application for recording and reviewing personal bloo
 - Create, view, update and delete readings.
 - Each reading stores a date, time slot and glucose value in mg/dl.
 - Default time slots: Morning (fasting), After breakfast, After lunch and After dinner.
-- Supports custom time-slot names up to 50 characters. Saved custom slots are available in the time-slot dropdown.
+- Provides exactly four supported time slots: Morning (fasting), After breakfast, After lunch and After dinner.
 - Glucose values must be integers from 40 to 600 mg/dl.
 - Reading dates cannot be in the future.
 - A user cannot add the same time slot twice on the same date.
@@ -23,7 +23,8 @@ Sweety is a full-stack web application for recording and reviewing personal bloo
 ### Reports and analysis
 - Daily report for a selected date.
 - Custom report using a start date and end date.
-- Optional time-slot filter, including custom slots.
+- Optional time-slot filter across the four supported slots.
+- Dedicated analytics endpoint with daily average trend, time-slot comparison, recording consistency, previous-period comparison and generated descriptive insights.
 - Summary statistics: highest, lowest, average (one decimal place) and total reading count.
 - Reading list initially displays three records, with a Show more control to load additional results.
 
@@ -100,13 +101,13 @@ You can also open `server/schema.sql` in pgAdmin's Query Tool and execute it. Th
 
 #### Existing database migration
 
-If your database was created before custom time slots were introduced, apply this migration once:
+If your database was created while custom time slots were enabled, apply this migration once to restore the four required slots for new inserts and updates:
 
 ```bash
 psql -U postgres -d sweety_db -f server/migrations/001_allow_custom_time_slots.sql
 ```
 
-Or execute the migration SQL in pgAdmin. This migration removes the earlier four-slot database constraint and allows custom slot names.
+Or execute the migration SQL in pgAdmin. Existing legacy custom-slot rows are not deleted, but new readings must use one of the four required slots.
 
 ### 3. Configure and start the backend
 
@@ -212,7 +213,7 @@ npm run seed -- your-registered-email@example.com
 
 Replace the example email with the email address used during registration.
 
-The script finds the account by email, associates sample readings with that account, includes standard and custom slots, and skips existing user/date/time-slot combinations. Inserts are wrapped in a database transaction. These are synthetic records for software testing and demonstration, not actual medical readings.
+The script finds the account by email, associates sample readings with that account, uses only the four required slots, and skips existing user/date/time-slot combinations. Inserts are wrapped in a database transaction. These are synthetic records for software testing and demonstration, not actual medical readings.
 
 ## API overview
 
@@ -294,7 +295,7 @@ Example custom report:
 GET /api/reports/custom?startDate=2026-12-01&endDate=2026-12-25&timeSlot=Evening%20(snacks)&limit=10
 ```
 
-A report response includes the selected period, summary statistics, matching readings and total matching count.
+A report response includes the selected period, summary statistics, matching readings and total matching count. The analytics endpoint returns daily averages, slot-level averages and ranges, daily recording counts, a comparison with the previous equal-length period, and descriptive insights.
 
 ## Validation and security
 
