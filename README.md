@@ -32,7 +32,7 @@ Sweety is a full-stack web application for recording and reviewing personal bloo
 
 | Layer | Technologies |
 |---|---|
-| Frontend | React, Vite, Tailwind CSS, Axios |
+| Frontend | React, Vite, Tailwind CSS, Axios, SVG-based charts |
 | Backend | Node.js, Express |
 | Database | PostgreSQL |
 | Authentication | JSON Web Tokens (JWT), bcryptjs |
@@ -266,12 +266,12 @@ Create-reading request:
 ```json
 {
   "reading_date": "2026-12-25",
-  "time_slot": "Evening (snacks)",
+  "time_slot": "After dinner",
   "value": 118
 }
 ```
 
-The `time_slot` field accepts a user-defined name up to 50 characters.
+The `time_slot` field must be exactly one of the four required slot names.
 
 ### Reports
 
@@ -280,7 +280,7 @@ The `time_slot` field accepts a user-defined name up to 50 characters.
 | GET | `/api/reports/daily?date=YYYY-MM-DD` | Report for one date |
 | GET | `/api/reports/month-to-date?date=YYYY-MM-DD` | First day of selected month through selected date |
 | GET | `/api/reports/previous-month?date=YYYY-MM-DD` | Full calendar month before selected date |
-| GET | `/api/reports/custom?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | Report for a custom date range |
+| GET | `/api/reports/custom?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | Additional report for a custom date range |\n| GET | `/api/reports/analytics?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | Aggregated glucose analytics for a selected date range |
 
 Optional report query parameters:
 
@@ -292,7 +292,7 @@ Optional report query parameters:
 Example custom report:
 
 ```http
-GET /api/reports/custom?startDate=2026-12-01&endDate=2026-12-25&timeSlot=Evening%20(snacks)&limit=10
+GET /api/reports/custom?startDate=2026-12-01&endDate=2026-12-25&timeSlot=After%20dinner&limit=10
 ```
 
 A report response includes the selected period, summary statistics, matching readings and total matching count. The analytics endpoint returns daily averages, slot-level averages and ranges, daily recording counts, a comparison with the previous equal-length period, and descriptive insights.
