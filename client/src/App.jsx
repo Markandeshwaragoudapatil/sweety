@@ -292,9 +292,18 @@ function App() {
               </div>
               <div className="w-full sm:w-48"><label className="field-label">Selected date</label><input className="field" type="date" max={today()} value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} /></div>
             </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(reportLabels).map(([key, label]) => <button key={key} type="button" onClick={() => setReportType(key)} className={`rounded-lg px-3 py-2 text-xs font-semibold ${reportType === key ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>{label}</button>)}
+              </div>
+              {reportType === "custom" && <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div><label className="field-label">From date</label><input className="field" type="date" max={today()} value={periodStartDate} onChange={(e) => setPeriodStartDate(e.target.value)} /></div>
+                <div><label className="field-label">To date</label><input className="field" type="date" max={today()} value={periodEndDate} onChange={(e) => setPeriodEndDate(e.target.value)} /></div>
+              </div>}
+              <div className="mt-3 max-w-sm"><label className="field-label">Filter by time slot</label><select className="field" value={reportTimeSlot} onChange={(e) => setReportTimeSlot(e.target.value)}><option value="">All time slots</option>{availableSlots.map((slot) => <option key={slot} value={slot}>{slot}</option>)}</select></div>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <Link to="/" className="secondary-button">← Back to dashboard</Link>
-              <span className="text-xs text-slate-500">Change the report period or time-slot filter on the dashboard.</span>
             </div>
         <section className="space-y-5">
           <div>
