@@ -1,46 +1,43 @@
-# Sweety – Blood Glucose Tracker
+# Sweety — Blood Glucose Tracker
 
-Sweety is a full-stack web application for recording and reviewing personal blood glucose readings. Users can create an account, securely manage their own readings, and analyse results using daily, month-to-date, previous-month and custom date-range reports with optional time-slot filtering.
+Sweety is a simple full-stack application for keeping track of blood glucose readings. You can create an account, record readings throughout the day, review reports for different date ranges, and open a separate analytics page to explore trends in your records.
 
-## Features
+This project was built with React, Node.js, Express and PostgreSQL.
 
-### Authentication and privacy
-- User registration and login.
-- Passwords are hashed with bcryptjs before being stored.
-- JWT-based authentication for protected API routes.
-- Every reading query is scoped to the authenticated user.
+## What you can do with Sweety
 
-### Blood glucose readings
-- Create, view, update and delete readings.
-- Each reading stores a date, time slot and glucose value in mg/dl.
-- Default time slots: Morning (fasting), After breakfast, After lunch and After dinner.
-- Provides exactly four supported time slots: Morning (fasting), After breakfast, After lunch and After dinner.
-- Glucose values must be integers from 40 to 600 mg/dl.
-- Reading dates cannot be in the future.
-- A user cannot add the same time slot twice on the same date.
-- A maximum of four readings can be added per user per day.
+- Create an account and log in securely.
+- Add, view, edit and delete your own glucose readings.
+- Record a date, one of the four required time slots, and a glucose value in mg/dl.
+- Review daily, month-to-date, previous-month and custom-period reports.
+- Filter reports by time slot and view summary statistics: highest, lowest, average and number of readings.
+- Open the separate **Advanced Analytics** page to view glucose trends, time-slot comparisons, recording consistency and period comparisons.
 
-### Reports and analysis
-- Daily report for a selected date.
-- Month-to-date report from the first day of the selected month through the selected date.
-- Monthly report covering the complete previous calendar month.
-- Additional custom report using a start date and end date.
-- Optional time-slot filter across the four supported slots.
-- Dedicated analytics endpoint with daily average trend, time-slot comparison, recording consistency, previous-period comparison and generated descriptive insights.
-- Summary statistics: highest, lowest, average (one decimal place) and total reading count.
-- Reading list initially displays three records, with a Show more control to load additional results.
+### Reading rules
 
-## Tech stack
+- A glucose value is required and must be a whole number from 40 to 600 mg/dl.
+- A reading date cannot be in the future.
+- A user can save only one reading for each required time slot on a given date.
+- A maximum of four readings can be saved per user per day.
+- The four required time slots are:
+  1. Morning (fasting)
+  2. After breakfast
+  3. After lunch
+  4. After dinner
 
-| Layer | Technologies |
+Passwords are hashed with bcryptjs. Protected API requests use JWT authentication, and reading/report queries are scoped to the signed-in user.
+
+## Technology
+
+| Part | Tools |
 |---|---|
-| Frontend | React, Vite, Tailwind CSS, Axios, SVG-based charts |
+| Frontend | React, Vite, Tailwind CSS, Axios, React Router |
 | Backend | Node.js, Express |
 | Database | PostgreSQL |
 | Authentication | JSON Web Tokens (JWT), bcryptjs |
-| Development tools | npm, Nodemon, Git |
+| Development | npm, Nodemon, Git |
 
-## Project structure
+## Project layout
 
 ```text
 sweety/
@@ -52,10 +49,9 @@ sweety/
 │   ├── .env.example
 │   └── package.json
 ├── server/
+│   ├── migrations/
 │   ├── scripts/
 │   │   └── seedReadings.js
-│   ├── migrations/
-│   │   └── 001_allow_custom_time_slots.sql
 │   ├── src/
 │   │   ├── config/
 │   │   ├── controllers/
@@ -67,60 +63,67 @@ sweety/
 └── README.md
 ```
 
-## Prerequisites
+## Before you start
 
-- [Node.js](https://nodejs.org/) (LTS recommended)
-- npm (included with Node.js)
-- [PostgreSQL](https://www.postgresql.org/)
-- Git
+Install these tools on your computer:
 
-## Getting started
+- **Node.js (LTS)** and npm — [Download Node.js](https://nodejs.org/)
+- **PostgreSQL** — [Download PostgreSQL](https://www.postgresql.org/)
+- **Git** — [Download Git](https://git-scm.com/)
 
-### 1. Clone the repository
+You can use pgAdmin to create the database and run the SQL files. The commands below work in PowerShell, macOS Terminal and Linux shells unless a platform-specific note is shown.
+
+## 1. Get the project
+
+Open a terminal and clone the repository:
 
 ```bash
 git clone https://github.com/Markandeshwaragoudapatil/sweety.git
 cd sweety
 ```
 
-### 2. Create the PostgreSQL database
+## 2. Create and prepare the database
 
-Using pgAdmin, create a database named `sweety_db`.
+Start PostgreSQL, then create a database named `sweety_db`.
 
-Alternatively, run:
+You can create it in pgAdmin, or run this command from a terminal:
 
-```sql
-CREATE DATABASE sweety_db;
+```bash
+createdb -U postgres sweety_db
 ```
 
-Connect to `sweety_db` and execute the schema:
+If `createdb` is not available in your terminal, open pgAdmin, connect to your PostgreSQL server, right-click **Databases**, choose **Create → Database**, and enter `sweety_db`.
+
+Next, create the tables and constraints by running the schema from the project root:
 
 ```bash
 psql -U postgres -d sweety_db -f server/schema.sql
 ```
 
-You can also open `server/schema.sql` in pgAdmin's Query Tool and execute it. The schema creates the `users` and `readings` tables, constraints and an index for user/date queries.
+Alternatively, open `server/schema.sql` in pgAdmin's Query Tool while connected to `sweety_db`, then execute it.
 
-#### Existing database migration
+The schema creates the `users` and `readings` tables. It also sets the database rules for valid glucose values, required time slots and duplicate readings.
 
-If your database was created while custom time slots were enabled, apply this migration once to restore the four required slots for new inserts and updates:
+### If you are using an older copy of the database
+
+The repository includes a migration for databases created during development. If you need to bring an older database in line with the current four-slot requirement, review and run:
 
 ```bash
 psql -U postgres -d sweety_db -f server/migrations/001_allow_custom_time_slots.sql
 ```
 
-Or execute the migration SQL in pgAdmin. Existing legacy custom-slot rows are not deleted, but new readings must use one of the four required slots.
+Do not run migrations blindly against a database with important data. Back it up first and read the SQL file so you understand the change.
 
-### 3. Configure and start the backend
+## 3. Set up and run the backend
 
-From the project root:
+Open a terminal in the project root:
 
 ```bash
 cd server
 npm install
 ```
 
-Create a local `.env` file from the example.
+Create a local environment file by copying the example.
 
 **Windows PowerShell:**
 
@@ -134,7 +137,7 @@ Copy-Item .env.example .env
 cp .env.example .env
 ```
 
-Update `server/.env` with your PostgreSQL credentials and a private JWT secret:
+Open `server/.env` and update the values:
 
 ```env
 PORT=5000
@@ -143,31 +146,35 @@ JWT_SECRET=replace_with_a_long_random_secret
 CLIENT_URL=http://localhost:5173
 ```
 
-Generate a strong JWT secret with Node.js:
+Replace `YOUR_POSTGRES_PASSWORD` with the password for your local PostgreSQL user. Use a long, private value for `JWT_SECRET`. You can generate one with:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 ```
 
-Keep the generated value private. Never commit your real `.env` file or database credentials.
-
-Start the backend:
+Save the file, then start the backend:
 
 ```bash
 npm run dev
 ```
 
-The API runs at `http://localhost:5000`. Check the server and database connection at:
+The API should now be running at:
+
+```text
+http://localhost:5000
+```
+
+To check that the server is running and can connect to PostgreSQL, open:
 
 ```text
 http://localhost:5000/api/health
 ```
 
-A successful response confirms that the server can communicate with PostgreSQL.
+Keep this terminal open while you use the application. For a normal start without Nodemon, use `npm start` from the `server` directory.
 
-### 4. Configure and start the frontend
+## 4. Set up and run the frontend
 
-Open a second terminal from the project root:
+Open a **second terminal**. From the project root, move into the client folder:
 
 ```bash
 cd client
@@ -188,38 +195,69 @@ Copy-Item .env.example .env
 cp .env.example .env
 ```
 
-The default value in `client/.env` is:
+The default setting in `client/.env` should be:
 
 ```env
 VITE_API_URL=http://localhost:5000/api
 ```
 
-Start the frontend:
+Start the frontend development server:
 
 ```bash
 npm run dev
 ```
 
-Open the local URL printed by Vite, normally `http://localhost:5173`. Keep both frontend and backend terminals running while using the application.
+Vite will print a local URL in the terminal. Open it in your browser; the default is:
 
-## Adding sample data
+```text
+http://localhost:5173
+```
 
-A seed script creates 60 synthetic readings across the last 20 days for an existing user account.
+You should now have **two terminals running**: one for the backend and one for the frontend. Both need to stay running while you use Sweety.
 
-First, register an account through Sweety. Then open a terminal:
+## 5. Create an account and add sample readings
+
+Register through the application first. If you want some sample data to explore the reports and analytics, use the seed script.
+
+In a new terminal:
 
 ```bash
 cd server
 npm run seed -- your-registered-email@example.com
 ```
 
-Replace the example email with the email address used during registration.
+Replace the example email with the email address you registered in Sweety. The script adds synthetic readings to that account across recent dates. It skips date/time-slot combinations that already exist, so running it again will not duplicate those records.
 
-The script finds the account by email, associates sample readings with that account, uses only the four required slots, and skips existing user/date/time-slot combinations. Inserts are wrapped in a database transaction. These are synthetic records for software testing and demonstration, not actual medical readings.
+These sample values are generated for development and demonstration only. They are not real health records and should not be used to make medical decisions.
 
-## API overview
+## Running checks and tests
 
-All protected endpoints require this HTTP header:
+There are currently **no automated backend or frontend test suites included in this repository**. The backend's `test` script refers to Jest, but Jest is not currently installed, so `npm test` is not a working test command yet. I have called this out rather than suggesting a test command that would fail.
+
+You can run the frontend's existing code-quality and production-build checks:
+
+From the `client` directory:
+
+```bash
+npm run lint
+npm run build
+```
+
+- `npm run lint` checks the frontend code with ESLint.
+- `npm run build` checks that Vite can compile the frontend for production.
+
+For now, check backend behaviour manually with Postman or another API client. A useful test sequence is:
+
+1. Register a new account with `POST /api/auth/register`.
+2. Log in with `POST /api/auth/login` and copy the returned token.
+3. Send the token as `Authorization: Bearer YOUR_TOKEN` when testing protected routes.
+4. Add a reading, retrieve it, update it and delete it.
+5. Try an invalid glucose value, a future date and a duplicate slot to check the validation responses.
+6. Confirm that a second account cannot see or change the first account's readings.
+
+## API quick reference
+
+Protected routes require this header:
 
 ```http
 Authorization: Bearer YOUR_JWT_TOKEN
@@ -227,13 +265,13 @@ Authorization: Bearer YOUR_JWT_TOKEN
 
 ### Authentication
 
-| Method | Endpoint | Description | Access |
-|---|---|---|---|
-| POST | `/api/auth/register` | Create an account | Public |
-| POST | `/api/auth/login` | Log in | Public |
-| GET | `/api/auth/me` | Get the authenticated user's profile | Protected |
+| Method | Endpoint | What it does |
+|---|---|---|
+| POST | `/api/auth/register` | Creates an account |
+| POST | `/api/auth/login` | Logs in and returns a token |
+| GET | `/api/auth/me` | Returns the signed-in user's profile |
 
-Registration request:
+Example registration body:
 
 ```json
 {
@@ -243,27 +281,18 @@ Registration request:
 }
 ```
 
-Login request:
-
-```json
-{
-  "email": "demo@example.com",
-  "password": "StrongPassword123"
-}
-```
-
 ### Readings
 
-| Method | Endpoint | Description |
+| Method | Endpoint | What it does |
 |---|---|---|
-| GET | `/api/readings` | Get the authenticated user's readings |
-| GET | `/api/readings?date=YYYY-MM-DD` | Get readings for a date |
-| GET | `/api/readings/:id` | Get one reading |
-| POST | `/api/readings` | Add a reading |
-| PUT | `/api/readings/:id` | Update a reading |
-| DELETE | `/api/readings/:id` | Delete a reading |
+| GET | `/api/readings` | Lists the signed-in user's readings |
+| GET | `/api/readings?date=YYYY-MM-DD` | Lists readings for a date |
+| GET | `/api/readings/:id` | Gets one reading |
+| POST | `/api/readings` | Adds a reading |
+| PUT | `/api/readings/:id` | Updates a reading |
+| DELETE | `/api/readings/:id` | Deletes a reading |
 
-Create-reading request:
+Example request body:
 
 ```json
 {
@@ -273,75 +302,31 @@ Create-reading request:
 }
 ```
 
-The `time_slot` field must be exactly one of the four required slot names.
+### Reports and analytics
 
-### Reports
-
-| Method | Endpoint | Description |
+| Method | Endpoint | What it returns |
 |---|---|---|
-| GET | `/api/reports/daily?date=YYYY-MM-DD` | Report for one date |
-| GET | `/api/reports/month-to-date?date=YYYY-MM-DD` | First day of selected month through selected date |
-| GET | `/api/reports/previous-month?date=YYYY-MM-DD` | Full calendar month before selected date |
-| GET | `/api/reports/custom?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | Additional report for a custom date range |
-| GET | `/api/reports/analytics?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | Aggregated glucose analytics for a selected date range |
+| GET | `/api/reports/daily?date=YYYY-MM-DD` | Readings and summary for the selected date |
+| GET | `/api/reports/month-to-date?date=YYYY-MM-DD` | From the first of the selected month through the selected date |
+| GET | `/api/reports/previous-month?date=YYYY-MM-DD` | The complete previous calendar month |
+| GET | `/api/reports/custom?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | A user-selected date range |
+| GET | `/api/reports/analytics?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | Trend, time-slot, consistency and period-comparison data |
 
-Optional report query parameters:
+Report endpoints also support an optional `timeSlot` filter. The report list accepts a `limit` parameter to control how many readings are returned.
 
-| Parameter | Description |
-|---|---|
-| `timeSlot` | Filter by an exact time-slot name |
-| `limit` | Maximum number of readings returned (default: 3; maximum: 500) |
+Example:
 
-Example custom report:
-
-```http
-GET /api/reports/custom?startDate=2026-12-01&endDate=2026-12-25&timeSlot=After%20dinner&limit=10
+```text
+/api/reports/custom?startDate=2026-12-01&endDate=2026-12-25&timeSlot=After%20dinner&limit=10
 ```
 
-A report response includes the selected period, summary statistics, matching readings and total matching count. The analytics endpoint returns daily averages, slot-level averages and ranges, daily recording counts, a comparison with the previous equal-length period, and descriptive insights.
+## A note about health data
 
-## Validation and security
-
-- Passwords are hashed using bcryptjs; plain-text passwords are not stored.
-- JWT middleware protects reading and report endpoints.
-- SQL queries use parameterized values.
-- Reading operations are scoped by the authenticated user's ID.
-- PostgreSQL constraints enforce valid glucose values and unique user/date/time-slot combinations.
-- The API validates dates, time slots and glucose values before database writes.
-- CORS is configured for the local Vite frontend origin.
-
-## Useful commands
-
-Run commands from their respective `client` or `server` directories.
-
-| Command | Purpose |
-|---|---|
-| `npm install` | Install dependencies |
-| `npm run dev` | Start the development server |
-| `npm start` | Start the backend |
-| `npm run build` | Build the frontend for production |
-| `npm run lint` | Run frontend ESLint checks |
-| `npm run seed -- email@example.com` | Insert sample readings (server only) |
-
-## Future improvements
-
-- Visual trend charts and data export.
-- Pagination for large reading histories.
-- Automated backend and frontend tests.
-- Docker-based local setup.
-- Deployment and production monitoring.
-
-## Notes
-
-- This project is intended for learning and demonstration.
-- Sample data is synthetic and must not be treated as medical guidance.
-- Sweety is a tracking tool, not a diagnostic system or a substitute for professional medical advice.
-- Do not commit environment files, credentials, JWT secrets or real personal health data.
+Sweety is a personal tracking and learning project. It is not a medical device, does not diagnose conditions and does not replace advice from a qualified healthcare professional. Do not enter sensitive real-world health information into a public demo. Keep your environment files and credentials private, and never commit them to Git.
 
 ## Author
 
 **Markandeshwaragouda Patil**
 
-GitHub: [Markandeshwaragoudapatil](https://github.com/Markandeshwaragoudapatil)
-
-Repository: [Sweety – Blood Glucose Tracker](https://github.com/Markandeshwaragoudapatil/sweety)
+- GitHub: [Markandeshwaragoudapatil](https://github.com/Markandeshwaragoudapatil)
+- Project repository: [Sweety — Blood Glucose Tracker](https://github.com/Markandeshwaragoudapatil/sweety)
