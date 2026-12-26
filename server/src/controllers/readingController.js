@@ -1,5 +1,12 @@
 const pool = require("../config/db");
 
+const ALLOWED_TIME_SLOTS = [
+    "Morning (fasting)",
+    "After breakfast",
+    "After lunch",
+    "After dinner"
+];
+
 const READING_FIELDS = `
     id,
     user_id,
@@ -50,8 +57,8 @@ const validateReading = (body = {}) => {
         return "Date cannot be in the future.";
     }
 
-    if (typeof timeSlot !== "string" || !timeSlot.trim() || timeSlot.trim().length > 50) {
-        return "Please enter a time slot (maximum 50 characters).";
+    if (typeof timeSlot !== "string" || !ALLOWED_TIME_SLOTS.includes(timeSlot.trim())) {
+        return "Please select a valid time slot.";
     }
 
     return null;
