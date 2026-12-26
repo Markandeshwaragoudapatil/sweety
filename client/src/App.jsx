@@ -28,6 +28,8 @@ function App() {
 
   const [selectedDate, setSelectedDate] = useState(today());
   const [readings, setReadings] = useState([]);
+  const [availableSlots, setAvailableSlots] = useState(["Morning (fasting)", "After breakfast", "After lunch", "After dinner"]);
+  const [isCustomSlot, setIsCustomSlot] = useState(false);
   const [summary, setSummary] = useState({ highest: null, lowest: null, average: null, count: 0 });
   const [reportType, setReportType] = useState("daily");
   const [form, setForm] = useState(emptyForm());
@@ -58,14 +60,18 @@ function App() {
     setLoading(true);
     setError("");
     try {
-      const [readingResponse, reportResponse] = await Promise.all([
+      const [readingResponse, reportResponse, allReadingsResponse] = await Promise.all([
         api.get("/readings", { params: { date: selectedDate }, headers: authHeaders }),
         api.get(`/reports/${reportType === "monthly" ? "previous-month" : reportType === "month-to-date" ? "month-to-date" : "daily"}`, {
           params: { date: selectedDate },
           headers: authHeaders,
         }),
+        api.get("/readings", { headers: authHeaders }),
       ]);
       setReadings(readingResponse.data.readings || []);
+      const defaultSlots = ["Morning (fasting)", "After breakfast", "After lunch", "After dinner"];
+      const savedCustomSlots = (allReadingsResponse.data.readings || []).map((reading) => reading.time_slot);
+      setAvailableSlots([...new Set([...defaultSlots, ...savedCustomSlots])]);
       setSummary(reportResponse.data.summary || { highest: null, lowest: null, average: null, count: 0 });
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Unable to load your glucose data.");
@@ -102,6 +108,7 @@ function App() {
   const resetReadingForm = () => {
     setForm(emptyForm());
     setEditingId(null);
+    setIsCustomSlot(false);
   };
 
   const handleReadingSubmit = async (event) => {
@@ -131,6 +138,7 @@ function App() {
       time_slot: reading.time_slot,
       value: String(reading.value),
     });
+    setIsCustomSlot(false);
     setMessage("");
     setError("");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -229,7 +237,41 @@ function App() {
             <div className="mb-5"><h3 className="text-lg font-bold text-slate-900">{editingId ? "Edit reading" : "Add a reading"}</h3><p className="mt-1 text-sm text-slate-500">Enter a glucose value between 40 and 600 mg/dl.</p></div>
             <form onSubmit={handleReadingSubmit} className="space-y-4">
               <div><label className="field-label">Date</label><input className="field" type="date" max={today()} required value={form.reading_date} onChange={(e) => setForm({ ...form, reading_date: e.target.value })} /></div>
-              <div><label className="field-label">Time slot</label><input className="field" list="slot-suggestions" maxLength={50} required value={form.time_slot} onChange={(e) => setForm({ ...form, time_slot: e.target.value })} placeholder="e.g. Morning (fasting)" /><datalist id="slot-suggestions"><option value="Morning (fasting)" /><option value="After breakfast" /><option value="After lunch" /><option value="After dinner" /><option value="Evening (snacks)" /></datalist><p className="mt-1 text-xs text-slate-400">Choose a suggestion or type your own slot (max 50 characters).</p></div>
+              <div>
+                <label className="field-label">Time slot</label>
+                <select
+                  className="field"
+                  required={!isCustomSlot}
+                  value={isCustomSlot ? "__custom__" : form.time_slot}
+                  onChange={(e) => {
+                    if (e.target.value === "__custom__") {
+                      setIsCustomSlot(true);
+                      setForm({ ...form, time_slot: "" });
+                    } else {
+                      setIsCustomSlot(false);
+                      setForm({ ...form, time_slot: e.target.value });
+                    }
+                  }}
+                >
+                  <option value="" disabled>Select a time slot</option>
+                  {availableSlots.map((slot) => <option key={slot} value={slot}>{slot}</option>)}
+                  <option value="__custom__">+ Add a custom slot</option>
+                </select>
+                {isCustomSlot && (
+                  <input
+                    className="field mt-3"
+                    value={form.time_slot}
+                    onChange={(e) => setForm({ ...form, time_slot: e.target.value })}
+                    maxLength={50}
+                    placeholder="Enter your custom time slot"
+                    required
+                    autoFocus
+                  />
+                )}
+                <p className="mt-1 text-xs text-slate-400">
+                  Select an existing slot or choose “Add a custom slot”. Saved custom slots will appear here next time.
+                </p>
+              </div>
               <div><label className="field-label">Glucose value (mg/dl)</label><input className="field" type="number" min="40" max="600" step="1" required value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} placeholder="Enter value" /></div>
               <div className="flex gap-2 pt-1"><button className="primary-button flex-1">{editingId ? "Save changes" : "Add reading"}</button>{editingId && <button type="button" onClick={resetReadingForm} className="secondary-button">Cancel</button>}</div>
             </form>
