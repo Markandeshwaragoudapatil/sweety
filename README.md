@@ -27,6 +27,39 @@ This project was built with React, Node.js, Express and PostgreSQL.
 
 Passwords are hashed with bcryptjs. Protected API requests use JWT authentication, and reading/report queries are scoped to the signed-in user.
 
+## Screenshots
+
+Here are a few screenshots of the application. The image files will be added to the `screenshots/` folder in this repository.
+
+### Login page
+
+![Sweety login page](screenshots/login.png)
+
+### Dashboard and reports
+
+![Sweety dashboard](screenshots/dashboard.png)
+
+### Advanced analytics
+
+![Sweety advanced analytics](screenshots/advanced-analytics.png)
+
+To add or replace these screenshots:
+
+1. Open the project folder in VS Code.
+2. Save your screenshots inside the root-level `screenshots` folder using these exact names:
+   - `login.png`
+   - `dashboard.png`
+   - `advanced-analytics.png`
+3. Commit and push the image files to GitHub:
+
+   ```bash
+   git add screenshots/
+   git commit -m "docs: add application screenshots"
+   git push origin main
+   ```
+
+You can use different filenames if you also update the image paths in this section. Keeping the images in the repository makes them appear directly in the GitHub README.
+
 ## Technology
 
 | Part | Tools |
