@@ -1,12 +1,5 @@
 const pool = require("../config/db");
 
-const VALID_SLOTS = [
-    "Morning (fasting)",
-    "After breakfast",
-    "After lunch",
-    "After dinner"
-];
-
 const READING_FIELDS = `
     id,
     user_id,
@@ -57,8 +50,8 @@ const validateReading = (body = {}) => {
         return "Date cannot be in the future.";
     }
 
-    if (!VALID_SLOTS.includes(timeSlot)) {
-        return "Please select a valid time slot.";
+    if (typeof timeSlot !== "string" || !timeSlot.trim() || timeSlot.trim().length > 50) {
+        return "Please enter a time slot (maximum 50 characters).";
     }
 
     return null;
@@ -89,7 +82,9 @@ const getReadings = async (req, res) => {
                 WHEN 'After breakfast' THEN 2
                 WHEN 'After lunch' THEN 3
                 WHEN 'After dinner' THEN 4
-            END ASC`;
+                ELSE 5
+            END ASC,
+            time_slot ASC`;
 
         const result = await pool.query(query, values);
         return res.status(200).json({ readings: result.rows });
@@ -130,7 +125,8 @@ const createReading = async (req, res) => {
         return res.status(400).json({ message: validationError });
     }
 
-    const { reading_date: readingDate, time_slot: timeSlot, value } = req.body;
+    const { reading_date: readingDate, value } = req.body;
+    const timeSlot = req.body.time_slot.trim();
 
     try {
         const duplicateResult = await pool.query(
@@ -185,7 +181,8 @@ const updateReading = async (req, res) => {
         return res.status(400).json({ message: validationError });
     }
 
-    const { reading_date: readingDate, time_slot: timeSlot, value } = req.body;
+    const { reading_date: readingDate, value } = req.body;
+    const timeSlot = req.body.time_slot.trim();
 
     try {
         const existingResult = await pool.query(
