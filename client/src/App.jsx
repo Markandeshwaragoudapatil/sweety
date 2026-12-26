@@ -150,7 +150,15 @@ function App() {
   }, [token, selectedDate, reportType, authHeaders, periodStartDate, periodEndDate, reportTimeSlot, reportLimit]);
 
   useEffect(() => {
-    if (token && user) loadDashboard();
+    if (!token || !user) return undefined;
+
+    // Schedule the dashboard request after the effect finishes. This avoids
+    // starting a state update synchronously inside the effect body.
+    const timeoutId = window.setTimeout(() => {
+      loadDashboard();
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
   }, [token, user, loadDashboard]);
 
   const handleAuth = async (event) => {
@@ -206,7 +214,6 @@ function App() {
       time_slot: reading.time_slot,
       value: String(reading.value),
     });
-    setIsCustomSlot(false);
     setMessage("");
     setError("");
     window.scrollTo({ top: 0, behavior: "smooth" });
