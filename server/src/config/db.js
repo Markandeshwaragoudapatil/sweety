@@ -5,9 +5,8 @@ const pool = new Pool({
     connectionString: process.env.DATABASE_URL
 });
 
-// Check database connection
 pool.on("connect", () => {
-    console.log("Connected to PostgreSQL");
+    console.log("PostgreSQL connected successfully");
 });
 
 pool.on("error", (error) => {
