@@ -32,6 +32,11 @@ function App() {
   const [isCustomSlot, setIsCustomSlot] = useState(false);
   const [summary, setSummary] = useState({ highest: null, lowest: null, average: null, count: 0 });
   const [reportType, setReportType] = useState("daily");
+  const [periodStartDate, setPeriodStartDate] = useState(() => today().slice(0, 8) + "01");
+  const [periodEndDate, setPeriodEndDate] = useState(today());
+  const [reportTimeSlot, setReportTimeSlot] = useState("");
+  const [reportLimit, setReportLimit] = useState(3);
+  const [showMoreCount, setShowMoreCount] = useState(5);
   const [form, setForm] = useState(emptyForm());
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState("");
@@ -60,15 +65,15 @@ function App() {
     setLoading(true);
     setError("");
     try {
-      const [readingResponse, reportResponse, allReadingsResponse] = await Promise.all([
-        api.get("/readings", { params: { date: selectedDate }, headers: authHeaders }),
-        api.get(`/reports/${reportType === "monthly" ? "previous-month" : reportType === "month-to-date" ? "month-to-date" : "daily"}`, {
-          params: { date: selectedDate },
-          headers: authHeaders,
-        }),
+      const reportEndpoint = reportType === "daily" ? "/reports/daily" : "/reports/custom";
+      const reportParams = reportType === "daily"
+        ? { date: selectedDate, limit: reportLimit, timeSlot: reportTimeSlot || undefined }
+        : { startDate: periodStartDate, endDate: periodEndDate, limit: reportLimit, timeSlot: reportTimeSlot || undefined };
+      const [reportResponse, allReadingsResponse] = await Promise.all([
+        api.get(reportEndpoint, { params: reportParams, headers: authHeaders }),
         api.get("/readings", { headers: authHeaders }),
       ]);
-      setReadings(readingResponse.data.readings || []);
+      setReadings(reportResponse.data.readings || []);
       const defaultSlots = ["Morning (fasting)", "After breakfast", "After lunch", "After dinner"];
       const savedCustomSlots = (allReadingsResponse.data.readings || []).map((reading) => reading.time_slot);
       setAvailableSlots([...new Set([...defaultSlots, ...savedCustomSlots])]);
@@ -78,7 +83,7 @@ function App() {
     } finally {
       setLoading(false);
     }
-  }, [token, selectedDate, reportType, authHeaders]);
+  }, [token, selectedDate, reportType, authHeaders, periodStartDate, periodEndDate, reportTimeSlot, reportLimit]);
 
   useEffect(() => {
     if (token && user) loadDashboard();
@@ -189,9 +194,8 @@ function App() {
   }
 
   const reportLabels = {
-    daily: "Daily",
-    "month-to-date": "Month to date",
-    monthly: "Previous month",
+    daily: "Selected date",
+    custom: "Custom period",
   };
 
   return (
@@ -278,11 +282,39 @@ function App() {
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><div><h3 className="text-lg font-bold text-slate-900">Reports</h3><p className="text-sm text-slate-500">Summary for the selected period.</p></div><div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{Object.entries(reportLabels).map(([key, label]) => <button key={key} onClick={() => setReportType(key)} className={`rounded-lg px-3 py-2 text-xs font-semibold ${reportType === key ? "bg-white text-blue-700 shadow-sm" : "text-slate-500"}`}>{label}</button>)}</div></div>
-            <div className="rounded-xl bg-blue-50 p-4"><p className="text-sm font-semibold text-blue-900">{reportLabels[reportType]} report</p><p className="mt-1 text-xs text-blue-700">{reportType === "daily" ? selectedDate : reportType === "month-to-date" ? `1st of the month to ${selectedDate}` : "Entire calendar month before selected date"}</p></div>
+            <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div><h3 className="text-lg font-bold text-slate-900">Reports</h3><p className="text-sm text-slate-500">Filter readings and analyse your selected period.</p></div>
+              <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
+                {Object.entries(reportLabels).map(([key, label]) => <button key={key} onClick={() => { setReportType(key); setReportLimit(3); }} className={`rounded-lg px-3 py-2 text-xs font-semibold ${reportType === key ? "bg-white text-blue-700 shadow-sm" : "text-slate-500"}`}>{label}</button>)}
+              </div>
+            </div>
+            {reportType === "custom" && (
+              <div className="mb-4 grid gap-3 sm:grid-cols-2">
+                <div><label className="field-label">From date</label><input className="field" type="date" max={today()} value={periodStartDate} onChange={(e) => { setPeriodStartDate(e.target.value); setReportLimit(3); }} /></div>
+                <div><label className="field-label">To date</label><input className="field" type="date" max={today()} value={periodEndDate} onChange={(e) => { setPeriodEndDate(e.target.value); setReportLimit(3); }} /></div>
+              </div>
+            )}
+            <div className="mb-4">
+              <label className="field-label">Filter by time slot</label>
+              <select className="field" value={reportTimeSlot} onChange={(e) => { setReportTimeSlot(e.target.value); setReportLimit(3); }}>
+                <option value="">All time slots</option>
+                {availableSlots.map((slot) => <option key={slot} value={slot}>{slot}</option>)}
+              </select>
+            </div>
+            <div className="rounded-xl bg-blue-50 p-4">
+              <p className="text-sm font-semibold text-blue-900">{reportLabels[reportType]} report</p>
+              <p className="mt-1 text-xs text-blue-700">{reportType === "daily" ? selectedDate : `${periodStartDate} to ${periodEndDate}`}</p>
+              {reportTimeSlot && <p className="mt-1 text-xs text-blue-700">Time slot: {reportTimeSlot}</p>}
+            </div>
             <div className="mt-5">
-              <h4 className="mb-3 text-sm font-semibold text-slate-700">Daily readings for {selectedDate}</h4>
-              {loading ? <p className="py-8 text-center text-sm text-slate-400">Loading readings...</p> : readings.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 px-4 py-10 text-center"><p className="font-medium text-slate-600">No readings for this date</p><p className="mt-1 text-sm text-slate-400">Add your first reading using the form.</p></div> : <div className="space-y-2">{readings.map((reading) => <div key={reading.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{reading.time_slot}</p><p className="text-xs text-slate-400">{reading.reading_date}</p></div><div className="flex shrink-0 items-center gap-3"><p className="font-bold text-slate-900">{reading.value} <span className="text-xs font-medium text-slate-400">mg/dl</span></p><button onClick={() => editReading(reading)} className="text-xs font-semibold text-blue-600 hover:text-blue-800">Edit</button><button onClick={() => deleteReading(reading.id)} className="text-xs font-semibold text-rose-600 hover:text-rose-800">Delete</button></div></div>)}</div>}
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold text-slate-700">Readings ({summary.count} total)</h4>
+                <label className="flex items-center gap-2 text-xs text-slate-500">Show more
+                  <input className="field w-20 py-2" type="number" min="1" max="100" value={showMoreCount} onChange={(e) => setShowMoreCount(Math.min(100, Math.max(1, Number(e.target.value) || 1)))} />
+                </label>
+              </div>
+              {loading ? <p className="py-8 text-center text-sm text-slate-400">Loading readings...</p> : readings.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 px-4 py-10 text-center"><p className="font-medium text-slate-600">No readings found</p><p className="mt-1 text-sm text-slate-400">Try another date range or time slot.</p></div> : <div className="space-y-2">{readings.map((reading) => <div key={reading.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{reading.time_slot}</p><p className="text-xs text-slate-400">{reading.reading_date}</p></div><div className="flex shrink-0 items-center gap-3"><p className="font-bold text-slate-900">{reading.value} <span className="text-xs font-medium text-slate-400">mg/dl</span></p><button onClick={() => editReading(reading)} className="text-xs font-semibold text-blue-600 hover:text-blue-800">Edit</button><button onClick={() => deleteReading(reading.id)} className="text-xs font-semibold text-rose-600 hover:text-rose-800">Delete</button></div></div>)}</div>}
+              {readings.length < summary.count && <button type="button" className="secondary-button mt-3 w-full" onClick={() => setReportLimit((current) => Math.min(current + showMoreCount, 500))}>Show {Math.min(showMoreCount, summary.count - readings.length)} more readings</button>}
             </div>
           </div>
         </section>
