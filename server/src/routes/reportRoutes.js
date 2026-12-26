@@ -4,7 +4,8 @@ const {
     getDailyReport,
     getMonthToDateReport,
     getPreviousMonthReport,
-    getCustomReport
+    getCustomReport,
+    getAnalytics
 } = require("../controllers/reportController");
 
 const router = express.Router();
@@ -13,4 +14,5 @@ router.get("/daily", getDailyReport);
 router.get("/month-to-date", getMonthToDateReport);
 router.get("/previous-month", getPreviousMonthReport);
 router.get("/custom", getCustomReport);
+router.get("/analytics", getAnalytics);
 module.exports = router;
