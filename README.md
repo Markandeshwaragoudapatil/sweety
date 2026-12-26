@@ -370,6 +370,22 @@ Example:
 - Add deployment configuration, monitoring and stronger production security practices.
 - Improve the handling of time zones and date boundaries for users in different regions.
 
+## Notes
+
+### Assumptions
+
+- Each required time slot can have at most one reading per user per date.
+- Glucose values are stored as whole numbers in mg/dl and must be between 40 and 600.
+- Reports and analytics are calculated only from the signed-in user's readings.
+- The demo account and seeded readings are synthetic data for evaluation; they do not represent a real person's health records.
+
+### What I would improve with more time
+
+- Add automated backend API tests and frontend component/integration tests.
+- Improve accessibility, including keyboard navigation and screen-reader support.
+- Add more flexible analytics filters and downloadable reports.
+- Add production deployment configuration, monitoring and stronger operational safeguards.
+
 ## A note about health data
 
 Sweety is a personal tracking and learning project. It is not a medical device, does not diagnose conditions and does not replace advice from a qualified healthcare professional. Do not enter sensitive real-world health information into a public demo. Keep your environment files and credentials private, and never commit them to Git.
