@@ -215,20 +215,35 @@ http://localhost:5173
 
 You should now have **two terminals running**: one for the backend and one for the frontend. Both need to stay running while you use Sweety.
 
-## 5. Create an account and add sample readings
+## 5. Create a demo account and sample readings
 
-Register through the application first. If you want some sample data to explore the reports and analytics, use the seed script.
+You do not need to register manually to try the project. The seed script creates a demo account (if it does not already exist) and adds synthetic glucose readings across the last 20 days.
 
-In a new terminal:
+From the project root, run:
 
 ```bash
 cd server
-npm run seed -- your-registered-email@example.com
+npm run seed
 ```
 
-Replace the example email with the email address you registered in Sweety. The script adds synthetic readings to that account across recent dates. It skips date/time-slot combinations that already exist, so running it again will not duplicate those records.
+Use these credentials to sign in:
 
-These sample values are generated for development and demonstration only. They are not real health records and should not be used to make medical decisions.
+| Field | Demo value |
+|---|---|
+| Email | `demo@sweety.local` |
+| Password | `SweetyDemo@123` |
+
+The script attempts to add 60 sample readings. It skips date/time-slot combinations that already exist, so running it again will not duplicate existing readings. If the demo email already belongs to an account, the script leaves that account's name and password unchanged and adds only missing sample readings.
+
+You can also seed a different email address:
+
+```bash
+npm run seed -- another-user@example.com
+```
+
+If that email does not exist, the script creates an account for it using the same demo password shown above. If it already exists, its existing password is not changed.
+
+The sample values are synthetic and are provided only to demonstrate the application's reports and analytics. They are not real health records and must not be used for medical decisions.
 
 ## Running checks and tests
 
