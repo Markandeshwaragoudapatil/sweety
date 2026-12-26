@@ -280,7 +280,8 @@ The `time_slot` field must be exactly one of the four required slot names.
 | GET | `/api/reports/daily?date=YYYY-MM-DD` | Report for one date |
 | GET | `/api/reports/month-to-date?date=YYYY-MM-DD` | First day of selected month through selected date |
 | GET | `/api/reports/previous-month?date=YYYY-MM-DD` | Full calendar month before selected date |
-| GET | `/api/reports/custom?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | Additional report for a custom date range |\n| GET | `/api/reports/analytics?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | Aggregated glucose analytics for a selected date range |
+| GET | `/api/reports/custom?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | Additional report for a custom date range |
+| GET | `/api/reports/analytics?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | Aggregated glucose analytics for a selected date range |
 
 Optional report query parameters:
 
