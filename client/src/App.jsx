@@ -134,11 +134,11 @@ function App() {
       }
       const [reportResponse, analyticsResponse] = await Promise.all([
         api.get(reportEndpoint, { params: reportParams, headers: authHeaders }),
-        api.get("/reports/analytics", { params: { startDate: analyticsStart, endDate: analyticsEnd, timeSlot: reportTimeSlot || undefined }, headers: authHeaders }),
+        api.get("/reports/analytics", { params: { startDate: analyticsStart, endDate: analyticsEnd, timeSlot: reportTimeSlot || undefined }, headers: authHeaders }).catch(() => null),
       ]);
       setReadings(reportResponse.data.readings || []);
       setSummary(reportResponse.data.summary || { highest: null, lowest: null, average: null, count: 0 });
-      setAnalytics(analyticsResponse.data);
+      setAnalytics(analyticsResponse?.data || null);
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Unable to load your glucose data.");
     } finally {
