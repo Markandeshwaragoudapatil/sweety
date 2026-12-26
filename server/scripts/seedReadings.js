@@ -1,5 +1,6 @@
 require("dotenv").config();
 const { Pool } = require("pg");
+const bcrypt = require("bcryptjs");
 
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL
@@ -56,13 +57,11 @@ const sampleValues = [
 ];
 
 async function seedReadings() {
-    const email = process.argv[2]?.trim().toLowerCase();
-
-    if (!email) {
-        console.error("Usage: npm run seed -- user@example.com");
-        process.exitCode = 1;
-        return;
-    }
+    // Defaults make the demo seed usable with a single command.
+    // Pass a different email as the first argument if needed.
+    const email = (process.argv[2] || "demo@sweety.local").trim().toLowerCase();
+    const demoName = "Sweety Demo";
+    const demoPassword = "SweetyDemo@123";
 
     if (!process.env.DATABASE_URL) {
         console.error("DATABASE_URL is missing. Check server/.env.");
@@ -75,13 +74,22 @@ async function seedReadings() {
     try {
         await client.query("BEGIN");
 
+        // Create the demo account if it does not exist. Existing profile/password stay unchanged.
+        const passwordHash = await bcrypt.hash(demoPassword, 10);
+        await client.query(
+            `INSERT INTO users (name, email, password_hash)
+             VALUES ($1, $2, $3)
+             ON CONFLICT (email) DO NOTHING`,
+            [demoName, email, passwordHash]
+        );
+
         const userResult = await client.query(
             "SELECT id, email FROM users WHERE LOWER(email) = $1",
             [email]
         );
 
         if (userResult.rows.length === 0) {
-            throw new Error(`No account found for ${email}. Register this user first.`);
+            throw new Error(`Could not create or find the demo account: ${email}`);
         }
 
         const userId = userResult.rows[0].id;
@@ -117,11 +125,12 @@ async function seedReadings() {
 
         await client.query("COMMIT");
 
-        console.log("Sample data seeding completed.");
-        console.log(`Account: ${userResult.rows[0].email}`);
+        console.log("Demo account and sample data are ready.");
+        console.log(`Email: ${userResult.rows[0].email}`);
+        console.log(`Password: ${demoPassword}`);
         console.log(`New readings inserted: ${insertedCount}`);
         console.log("Attempted sample set: 60 readings across the last 20 days.");
-        console.log("Existing readings were preserved; duplicate date/slot records were skipped.");
+        console.log("Existing account details and existing readings were preserved.");
     } catch (error) {
         await client.query("ROLLBACK");
         console.error("Seeding failed:", error.message);
