@@ -1,66 +1,251 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import axios from "axios";
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+const api = axios.create({ baseURL: API_URL });
+
+const today = () => {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const emptyForm = () => ({
+  reading_date: today(),
+  time_slot: "",
+  value: "",
+});
 
 function App() {
+  const [token, setToken] = useState(() => localStorage.getItem("sweety_token"));
+  const [user, setUser] = useState(null);
+  const [authMode, setAuthMode] = useState("login");
+  const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
+  const [authError, setAuthError] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+
+  const [selectedDate, setSelectedDate] = useState(today());
+  const [readings, setReadings] = useState([]);
+  const [summary, setSummary] = useState({ highest: null, lowest: null, average: null, count: 0 });
+  const [reportType, setReportType] = useState("daily");
+  const [form, setForm] = useState(emptyForm());
+  const [editingId, setEditingId] = useState(null);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const authHeaders = useMemo(() => token ? { Authorization: `Bearer ${token}` } : {}, [token]);
+
+  const logout = useCallback(() => {
+    localStorage.removeItem("sweety_token");
+    setToken(null);
+    setUser(null);
+    setReadings([]);
+    setSummary({ highest: null, lowest: null, average: null, count: 0 });
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    api.get("/auth/me", { headers: authHeaders })
+      .then((response) => setUser(response.data.user))
+      .catch(() => logout());
+  }, [token, authHeaders, logout]);
+
+  const loadDashboard = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    setError("");
+    try {
+      const [readingResponse, reportResponse] = await Promise.all([
+        api.get("/readings", { params: { date: selectedDate }, headers: authHeaders }),
+        api.get(`/reports/${reportType === "monthly" ? "previous-month" : reportType === "month-to-date" ? "month-to-date" : "daily"}`, {
+          params: { date: selectedDate },
+          headers: authHeaders,
+        }),
+      ]);
+      setReadings(readingResponse.data.readings || []);
+      setSummary(reportResponse.data.summary || { highest: null, lowest: null, average: null, count: 0 });
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Unable to load your glucose data.");
+    } finally {
+      setLoading(false);
+    }
+  }, [token, selectedDate, reportType, authHeaders]);
+
+  useEffect(() => {
+    if (token && user) loadDashboard();
+  }, [token, user, loadDashboard]);
+
+  const handleAuth = async (event) => {
+    event.preventDefault();
+    setAuthError("");
+    setAuthLoading(true);
+    try {
+      const endpoint = authMode === "login" ? "/auth/login" : "/auth/register";
+      const payload = authMode === "login"
+        ? { email: authForm.email, password: authForm.password }
+        : authForm;
+      const response = await api.post(endpoint, payload);
+      localStorage.setItem("sweety_token", response.data.token);
+      setToken(response.data.token);
+      setUser(response.data.user);
+      setAuthForm({ name: "", email: "", password: "" });
+    } catch (requestError) {
+      setAuthError(requestError.response?.data?.message || "Authentication failed. Please try again.");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const resetReadingForm = () => {
+    setForm(emptyForm());
+    setEditingId(null);
+  };
+
+  const handleReadingSubmit = async (event) => {
+    event.preventDefault();
+    setMessage("");
+    setError("");
+    try {
+      const payload = { ...form, value: Number(form.value) };
+      if (editingId) {
+        await api.put(`/readings/${editingId}`, payload, { headers: authHeaders });
+        setMessage("Reading updated successfully.");
+      } else {
+        await api.post("/readings", payload, { headers: authHeaders });
+        setMessage("Reading added successfully.");
+      }
+      resetReadingForm();
+      await loadDashboard();
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Unable to save reading.");
+    }
+  };
+
+  const editReading = (reading) => {
+    setEditingId(reading.id);
+    setForm({
+      reading_date: reading.reading_date,
+      time_slot: reading.time_slot,
+      value: String(reading.value),
+    });
+    setMessage("");
+    setError("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const deleteReading = async (id) => {
+    if (!window.confirm("Delete this glucose reading?")) return;
+    setMessage("");
+    setError("");
+    try {
+      await api.delete(`/readings/${id}`, { headers: authHeaders });
+      setMessage("Reading deleted successfully.");
+      if (editingId === id) resetReadingForm();
+      await loadDashboard();
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Unable to delete reading.");
+    }
+  };
+
+  if (!token || !user) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-sky-50 via-white to-violet-50 px-4 py-10 flex items-center justify-center">
+        <div className="w-full max-w-md">
+          <div className="text-center mb-8">
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-2xl font-bold text-white shadow-lg shadow-blue-200">S</div>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900">Sweety</h1>
+            <p className="mt-1 text-sm text-slate-500">Your personal blood glucose tracker</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-xl shadow-slate-200/60">
+            <div className="mb-6 flex rounded-xl bg-slate-100 p-1">
+              <button type="button" onClick={() => { setAuthMode("login"); setAuthError(""); }} className={`flex-1 rounded-lg py-2 text-sm font-semibold ${authMode === "login" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500"}`}>Login</button>
+              <button type="button" onClick={() => { setAuthMode("register"); setAuthError(""); }} className={`flex-1 rounded-lg py-2 text-sm font-semibold ${authMode === "register" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500"}`}>Create account</button>
+            </div>
+            <h2 className="text-xl font-bold text-slate-900">{authMode === "login" ? "Welcome back" : "Create your account"}</h2>
+            <p className="mt-1 mb-5 text-sm text-slate-500">{authMode === "login" ? "Log in to view your readings." : "Start tracking your glucose readings."}</p>
+            <form onSubmit={handleAuth} className="space-y-4">
+              {authMode === "register" && <div><label className="field-label">Full name</label><input className="field" value={authForm.name} onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })} placeholder="Your name" required maxLength={100} /></div>}
+              <div><label className="field-label">Email address</label><input className="field" type="email" value={authForm.email} onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} placeholder="you@example.com" required /></div>
+              <div><label className="field-label">Password</label><input className="field" type="password" minLength={8} value={authForm.password} onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })} placeholder="At least 8 characters" required /></div>
+              {authError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{authError}</p>}
+              <button className="primary-button w-full" disabled={authLoading}>{authLoading ? "Please wait..." : authMode === "login" ? "Login" : "Create account"}</button>
+            </form>
+          </div>
+          <p className="mt-5 text-center text-xs text-slate-400">Keep track. Understand your trends. Take care.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const reportLabels = {
+    daily: "Daily",
+    "month-to-date": "Month to date",
+    monthly: "Previous month",
+  };
+
   return (
     <div className="min-h-screen bg-slate-50">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 font-bold text-white">S</div>
+            <div><h1 className="text-xl font-bold text-slate-900">Sweety</h1><p className="text-xs text-slate-500">Blood Glucose Tracker</p></div>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="hidden text-sm text-slate-600 sm:inline">Hi, {user.name}</span>
+            <button onClick={logout} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Logout</button>
+          </div>
+        </div>
+      </header>
 
-      <nav className="bg-white shadow-sm px-8 py-4">
-        <h1 className="text-2xl font-bold text-blue-600">
-          Sweety
-        </h1>
-        <p className="text-sm text-gray-500">
-          Blood Glucose Tracker
-        </p>
-      </nav>
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+        <section className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+          <div><p className="text-sm font-semibold text-blue-600">YOUR HEALTH OVERVIEW</p><h2 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">Dashboard</h2><p className="mt-1 text-sm text-slate-500">Record and review your blood glucose readings.</p></div>
+          <div className="w-full sm:w-48"><label className="field-label">Selected date</label><input className="field" type="date" max={today()} value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} /></div>
+        </section>
 
-      <main className="max-w-5xl mx-auto p-8">
+        {(message || error) && <div className={`rounded-xl px-4 py-3 text-sm ${error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{error || message}</div>}
 
-        <div className="bg-white rounded-xl shadow-sm p-8">
-
-          <h2 className="text-3xl font-bold text-gray-800">
-            Welcome to Sweety!
-          </h2>
-
-          <p className="text-gray-500 mt-3">
-            Track your daily blood glucose readings
-            and monitor your health.
-          </p>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-8">
-
-            <div className="bg-blue-50 p-5 rounded-xl">
-              <p className="text-gray-500">
-                Highest Reading
-              </p>
-              <h3 className="text-2xl font-bold text-blue-600">
-                -- mg/dl
-              </h3>
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { label: "Highest reading", value: summary.highest, tone: "text-rose-600", bg: "bg-rose-50", icon: "↑" },
+            { label: "Lowest reading", value: summary.lowest, tone: "text-emerald-600", bg: "bg-emerald-50", icon: "↓" },
+            { label: "Average reading", value: summary.average, tone: "text-blue-600", bg: "bg-blue-50", icon: "≈" },
+            { label: "Total readings", value: summary.count, tone: "text-violet-600", bg: "bg-violet-50", icon: "#" },
+          ].map((item) => (
+            <div key={item.label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className={`mb-4 flex h-9 w-9 items-center justify-center rounded-xl text-lg font-bold ${item.bg} ${item.tone}`}>{item.icon}</div>
+              <p className="text-sm text-slate-500">{item.label}</p>
+              <p className={`mt-1 text-2xl font-bold ${item.tone}`}>{item.value ?? "--"} <span className="text-xs font-medium text-slate-400">{item.label === "Total readings" ? "" : "mg/dl"}</span></p>
             </div>
+          ))}
+        </section>
 
-            <div className="bg-green-50 p-5 rounded-xl">
-              <p className="text-gray-500">
-                Lowest Reading
-              </p>
-              <h3 className="text-2xl font-bold text-green-600">
-                -- mg/dl
-              </h3>
-            </div>
-
-            <div className="bg-purple-50 p-5 rounded-xl">
-              <p className="text-gray-500">
-                Average Reading
-              </p>
-              <h3 className="text-2xl font-bold text-purple-600">
-                -- mg/dl
-              </h3>
-            </div>
-
+        <section className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="mb-5"><h3 className="text-lg font-bold text-slate-900">{editingId ? "Edit reading" : "Add a reading"}</h3><p className="mt-1 text-sm text-slate-500">Enter a glucose value between 40 and 600 mg/dl.</p></div>
+            <form onSubmit={handleReadingSubmit} className="space-y-4">
+              <div><label className="field-label">Date</label><input className="field" type="date" max={today()} required value={form.reading_date} onChange={(e) => setForm({ ...form, reading_date: e.target.value })} /></div>
+              <div><label className="field-label">Time slot</label><input className="field" list="slot-suggestions" maxLength={50} required value={form.time_slot} onChange={(e) => setForm({ ...form, time_slot: e.target.value })} placeholder="e.g. Morning (fasting)" /><datalist id="slot-suggestions"><option value="Morning (fasting)" /><option value="After breakfast" /><option value="After lunch" /><option value="After dinner" /><option value="Evening (snacks)" /></datalist><p className="mt-1 text-xs text-slate-400">Choose a suggestion or type your own slot (max 50 characters).</p></div>
+              <div><label className="field-label">Glucose value (mg/dl)</label><input className="field" type="number" min="40" max="600" step="1" required value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} placeholder="Enter value" /></div>
+              <div className="flex gap-2 pt-1"><button className="primary-button flex-1">{editingId ? "Save changes" : "Add reading"}</button>{editingId && <button type="button" onClick={resetReadingForm} className="secondary-button">Cancel</button>}</div>
+            </form>
           </div>
 
-        </div>
-
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><div><h3 className="text-lg font-bold text-slate-900">Reports</h3><p className="text-sm text-slate-500">Summary for the selected period.</p></div><div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">{Object.entries(reportLabels).map(([key, label]) => <button key={key} onClick={() => setReportType(key)} className={`rounded-lg px-3 py-2 text-xs font-semibold ${reportType === key ? "bg-white text-blue-700 shadow-sm" : "text-slate-500"}`}>{label}</button>)}</div></div>
+            <div className="rounded-xl bg-blue-50 p-4"><p className="text-sm font-semibold text-blue-900">{reportLabels[reportType]} report</p><p className="mt-1 text-xs text-blue-700">{reportType === "daily" ? selectedDate : reportType === "month-to-date" ? `1st of the month to ${selectedDate}` : "Entire calendar month before selected date"}</p></div>
+            <div className="mt-5">
+              <h4 className="mb-3 text-sm font-semibold text-slate-700">Daily readings for {selectedDate}</h4>
+              {loading ? <p className="py-8 text-center text-sm text-slate-400">Loading readings...</p> : readings.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 px-4 py-10 text-center"><p className="font-medium text-slate-600">No readings for this date</p><p className="mt-1 text-sm text-slate-400">Add your first reading using the form.</p></div> : <div className="space-y-2">{readings.map((reading) => <div key={reading.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{reading.time_slot}</p><p className="text-xs text-slate-400">{reading.reading_date}</p></div><div className="flex shrink-0 items-center gap-3"><p className="font-bold text-slate-900">{reading.value} <span className="text-xs font-medium text-slate-400">mg/dl</span></p><button onClick={() => editReading(reading)} className="text-xs font-semibold text-blue-600 hover:text-blue-800">Edit</button><button onClick={() => deleteReading(reading.id)} className="text-xs font-semibold text-rose-600 hover:text-rose-800">Delete</button></div></div>)}</div>}
+            </div>
+          </div>
+        </section>
+        <p className="pb-4 text-center text-xs text-slate-400">Sweety stores your readings privately under your account.</p>
       </main>
-
     </div>
   );
 }
